@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -9,22 +10,74 @@ namespace Framework.Core.FrameDI
     internal sealed class ScopeResolveOperator
     {
         private const string Tag =  "Scope Resolve Operator";
-        
-        private readonly FDIModel _model;
-        
-        // === 运行参数 ===
-        private readonly List<int> _resolving;
-        
+
+        private FDIModel Model { get; }
+
+        // === 逻辑参数 ===
+        private List<int> Resolving { get; }
+
         public ScopeResolveOperator(FDIModel model)
         {
-            _model = model;
+            Model = model;
             
-            _resolving = new List<int>();
+            Resolving = new List<int>();
         }
 
         // === 公开方法 ===
         public object Resolve(string scopeName, Type type)
         {
+            return IsCollection(type) ? CollectionResolve(scopeName, type) : SingleResolve(scopeName, type);
+        }
+        
+        public void Inject(string scopeName, Type implType, object instance)
+        {
+            // 查询缓存
+            var ijFactories = Model.InjectFactories;
+            if (!ijFactories.TryGetValue(implType, out var injectFactory))
+            {
+                // 构建工厂
+                injectFactory = InjectFactoryBuild(implType);
+                ijFactories[implType] = injectFactory;
+            }
+            
+            // 执行注入
+            injectFactory(this, scopeName, instance);
+        }
+        
+        // === 检测解析类型 ===
+        private bool IsCollection(Type type)
+        {
+            if (!type.IsGenericType) return false;
+            
+            var def = type.GetGenericTypeDefinition();
+            return def == typeof(IReadOnlyList<>) || 
+                   def == typeof(IReadOnlyCollection<>) || 
+                   def == typeof(IEnumerable<>);
+        }
+        
+        // === 内联解析函数 ===
+        private object CollectionResolve(string scopeName, Type type)
+        {
+            // 获取成员类型
+            var elementType = type.GetGenericArguments()[0];
+            
+            // 查询链路注册
+            var rtRecords = FindRegisterRecords(scopeName, elementType);
+            
+            // 装填目标集合
+            var elementList = typeof(List<>).MakeGenericType(elementType);
+            var list = (IList)Activator.CreateInstance(elementList, rtRecords.Count);
+            foreach (var rtRecord in rtRecords)
+            {
+                var instance = ResolveExecute(scopeName, rtRecord);
+                list.Add(instance);
+            }
+            return list;
+        }
+
+        private object SingleResolve(string scopeName, Type type)
+        {
+            // 解析类型单体
             var rtRecords = FindRegisterRecord(scopeName, type);
             
             // 类型关系存在检测
@@ -39,12 +92,17 @@ namespace Framework.Core.FrameDI
                 throw new InvalidOperationException($"[{Tag}]: Type:{type.FullName} has more than one registration.");
             }
             
-            // 拿到实施类
+            // 执行对象解析
             var record = rtRecords[0];
+            return ResolveExecute(scopeName, record);
+        }
+
+        private object ResolveExecute(string scopeName, RegisterRecord record)
+        {
             var implType = record.ImpType;
             
             // 查询缓存
-            var itFactories = _model.InstanceFactories;
+            var itFactories = Model.InstanceFactories;
             if (!itFactories.TryGetValue(implType, out var factory))
             {
                 // 构建工厂
@@ -61,26 +119,12 @@ namespace Framework.Core.FrameDI
             // 返回对象
             return instance;
         }
-        public void Inject(string scopeName, Type implType, object instance)
-        {
-            // 查询缓存
-            var ijFactories = _model.InjectFactories;
-            if (!ijFactories.TryGetValue(implType, out var injectFactory))
-            {
-                // 构建工厂
-                injectFactory = InjectFactoryBuild(implType);
-                ijFactories[implType] = injectFactory;
-            }
-            
-            // 执行注入
-            injectFactory(this, scopeName, instance);
-        }
         
-        // === 内联方法 ===
+        // === 查询注册记录 ===
         private IReadOnlyList<RegisterRecord> FindRegisterRecord(string scopeName, Type bindType)
         {
-            var spRecords = _model.ScopeRecords;
-            var rtRecords = _model.RegisterRecords;
+            var spRecords = Model.ScopeRecords;
+            var rtRecords = Model.RegisterRecords;
             
             var currentScope = scopeName;
             while (currentScope != null)
@@ -107,7 +151,36 @@ namespace Framework.Core.FrameDI
 
             return Array.Empty<RegisterRecord>();
         }
+        private IReadOnlyList<RegisterRecord> FindRegisterRecords(string scopeName, Type bindType)
+        {
+            var spRecords = Model.ScopeRecords;
+            var rtRecords = Model.RegisterRecords;
+            
+            // 收集链路缓存
+            var spChain = new List<ScopeRecord>();
+            var currentScope = scopeName;
+            while (currentScope != null)
+            {
+                if (!spRecords.TryGetValue(currentScope, out var spRecord) || !spRecord.Valid)
+                {
+                    throw new InvalidOperationException($"[{Tag}]: The scope {scopeName} does not exist or is invalid.");
+                }
 
+                spChain.Add(spRecord);
+                currentScope = spRecord.Parent;
+            }
+            
+            // 收起链路注册
+            var list = new List<RegisterRecord>();
+            foreach (var scopeRecord in spChain)
+            {
+                if (!scopeRecord.TypeBuildMap.TryGetValue(bindType, out var rtIDs)) continue;
+                foreach (var rtID in rtIDs) list.Add(rtRecords[rtID]);
+            }
+
+            return list;
+        }
+        
         // === 构建实例工厂 ===
         private InstanceFactory RegisterFactoryBuild(Type implType)
         {
@@ -120,7 +193,7 @@ namespace Framework.Core.FrameDI
             var scopeParam = Expression.Parameter(typeof(string), "scopeName");
             
             // 反射拿到解析方法
-            var resolveMethod = typeof(ScopeResolveOperator).GetMethod(nameof(ScopeResolveOperator.Resolve), BindingFlags.Public | BindingFlags.Instance);
+            var resolveMethod = typeof(ScopeResolveOperator).GetMethod(nameof(Resolve), BindingFlags.Public | BindingFlags.Instance);
             if (resolveMethod == null)
             {
                 throw new InvalidOperationException($"[{Tag}]: Operator resolve Method does not exist.");
@@ -258,7 +331,7 @@ namespace Framework.Core.FrameDI
             var currentType = type;
             while (currentType != null && currentType != typeof(object))
             {
-                var props  = currentType.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Public |  BindingFlags.DeclaredOnly);
+                var props  = currentType.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
                 foreach (var prop in props )
                 {
                     if (prop.GetCustomAttribute<InjectAttribute>() == null) continue;
@@ -278,8 +351,8 @@ namespace Framework.Core.FrameDI
         // === 创建实例 ===
         private object RegisterResolve(string scopeName, RegisterRecord record, InstanceFactory factory)
         {
-            var spRecords = _model.ScopeRecords;
-            var itObjects = _model.TypeInstances;
+            var spRecords = Model.ScopeRecords;
+            var itObjects = Model.TypeInstances;
 
             if (record.Lifetime == ELifetime.Singleton)
             {
@@ -296,7 +369,7 @@ namespace Framework.Core.FrameDI
                     var instance = CreateInstance(crScope, record, factory);
                     
                     // 添加到全局缓存
-                    var instanceID = _model.InstanceID++;
+                    var instanceID = Model.InstanceID++;
                     itObjects.Add(instanceID, instance);
                     
                     // 注册到作用域缓存
@@ -322,7 +395,7 @@ namespace Framework.Core.FrameDI
                     var instance = CreateInstance(crScope, record, factory);
                     
                     // 添加到全局缓存
-                    var instanceID = _model.InstanceID++;
+                    var instanceID = Model.InstanceID++;
                     itObjects.Add(instanceID, instance);
                     
                     // 注册到作用域缓存
@@ -346,12 +419,12 @@ namespace Framework.Core.FrameDI
         }
         private object CreateInstance(string scopeName, RegisterRecord record, InstanceFactory factory)
         {
-            var rtRecords = _model.RegisterRecords;
+            var rtRecords = Model.RegisterRecords;
             
-            if (_resolving.Contains(record.SerialID))
+            if (Resolving.Contains(record.SerialID))
             {
                 var sb = new StringBuilder($"[{Tag}]: Circular dependency: ");
-                foreach (var id in _resolving)
+                foreach (var id in Resolving)
                 {
                     sb.Append(rtRecords[id].ImpType.Name).Append(" → ");
                 }
@@ -360,12 +433,12 @@ namespace Framework.Core.FrameDI
                 throw new InvalidOperationException(sb.ToString());
             }
 
-            if (_resolving.Count >= 256)
+            if (Resolving.Count >= 256)
             {
                 throw new InvalidOperationException($"[{Tag}]: Resolve depth exceeded {256}.");
             }
             
-            _resolving.Add(record.SerialID);
+            Resolving.Add(record.SerialID);
 
             
             try
@@ -374,7 +447,7 @@ namespace Framework.Core.FrameDI
             }
             finally
             {
-                _resolving.RemoveAt(_resolving.Count - 1);
+                Resolving.RemoveAt(Resolving.Count - 1);
             }
         }
     }

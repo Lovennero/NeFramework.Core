@@ -9,8 +9,5 @@ namespace Framework.Core.Entity
 
         public EntityRecord[][] GroupEntities = Array.Empty<EntityRecord[]>();
         public int[] GroupEntityCounts = Array.Empty<int>();
-        
-        public EntityPoolRecord[] Pools = Array.Empty<EntityPoolRecord>();
-        public int PoolCount;
     }
 }

@@ -41,7 +41,7 @@ namespace Framework.Core.FrameTime
             return _timeHelper.GetRealRuntime();
         }
 
-        public static float GetLogicTime()
+        public static float LogicTimeGet()
         {
             if(_timeHelper == null) return -1f;
             return _timeHelper.GetLogicTime();

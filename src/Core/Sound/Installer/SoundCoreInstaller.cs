@@ -9,43 +9,18 @@ namespace Framework.Core.Sound
         {
             // === 核心数据 ===
             handle.Register<SoundModel>();
-            
             handle.Register<SoundTickModel>();
             
-            // === 原子操作 ===
-            handle.Register<SoundGroupAddOperator>();
+            // === 核心逻辑 ===
+            handle.Register<GroupControl>().AddBind<IGroupControl>();
+            handle.Register<GroupQuery>().AddBind<IGroupQuery>();
+            handle.Register<GroupRegistry>().AddBind<IGroupRegistry>();
             
-            handle.Register<SoundGroupRemoveOperator>();
+            handle.Register<SoundQuery>().AddBind<ISoundQuery>();
+            handle.Register<SoundControl>().AddBind<ISoundControl>();
+            handle.Register<SoundRegistry>().AddBind<ISoundRegistry>();
             
-            handle.Register<SoundRecycleOperator>();
-            
-            handle.Register<SoundAcquireOperator>();
-            
-            // === 依赖逻辑 ===
-            handle.Register<SoundGroupLifecycleLogic>()
-                .AddBind<ISoundGroupLifecycleLogic>();
-            
-            handle.Register<SoundLifecycleLogic>()
-                .AddBind<ISoundLifecycleLogic>();
-            
-            // === 独立逻辑 ===
-            handle.Register<SoundStartLogic>()
-                .AddBind<ISoundStartLogic>();
-            
-            handle.Register<SoundGroupLogic>()
-                .AddBind<ISoundGroupLogic>();
-            
-            handle.Register<SoundGeneralQueryLogic>()
-                .AddBind<ISoundGeneralQueryLogic>();
-            
-            handle.Register<SoundLogic>()
-                .AddBind<ISoundLogic>();
-            
-            handle.Register<SoundTickSnapshotLogic>()
-                .AddBind<ISoundTickSnapshotLogic>();
-            
-            handle.Register<SoundTickLogic>()
-                .AddBind<ISoundTickLogic>();
+            handle.Register<WorldTicker>().AddBind<IWorldTicker>();
         }
     }
 }

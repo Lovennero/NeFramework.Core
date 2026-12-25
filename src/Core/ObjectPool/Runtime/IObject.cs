@@ -2,12 +2,6 @@
 {
     public interface IObject
     {
-        bool IsValid => true;
-
-        void OnSpawn();
-
-        void OnDespawn();
-
-        void OnRelease();
+        object Object { get; }
     }
 }

@@ -8,31 +8,43 @@ namespace Framework.Core.Entity
         // === 基础参数 ===
         public int ID { get; }
         public string Name { get; }
+        public int GroupID { get; }
         public string GroupName { get; }
-        public string AssetPath { get; }
+        public IEntitySource EntitySource { get; }
         public int Priority { get; }
         
-        // === 动态参数 ===
+        // === 逻辑参数 ===
         public ELifePhase LifePhase { get; set; }
-        public TaskCompletionSource<bool> LifeTcs { get; set; }
+        public TaskCompletionSource<bool> LifeTcs { get; internal set; }
         public EShowPhase ShowPhase { get; set; }
-        public TaskCompletionSource<bool> ShowTcs { get; set; }
+        public TaskCompletionSource<bool> ShowTcs { get; internal set; }
 
-        // === 父子关系 ===
-        public int ParentID { get; set; } = -1;
-        public HashSet<int> ChildrenIDs { get; }
-
-        // === 实体脚本 ===
-        public IEntity Entity { get; set; }
+        // === 核心参数 ===
+        public IEntityObject EntityObject { get; internal set; }
         
-        internal EntityRecord(int id, string name, string groupName, string assetPath, int priority)
+        // === 父子关系 ===
+        public int ParentID { get; internal set; }
+        public HashSet<int> ChildrenIDs { get; }
+        
+        // === 构造函数 ===
+        internal EntityRecord(int id, string name, int groupID, string groupName, IEntitySource entitySource, int priority)
         {
+            // 基本参数
             ID = id;
             Name = name;
+            GroupID = groupID;
             GroupName = groupName;
-            AssetPath = assetPath;
             Priority = priority;
-
+            EntitySource = entitySource;
+            
+            // 逻辑参数
+            LifePhase = ELifePhase.None;
+            LifeTcs = null;
+            ShowPhase = EShowPhase.Hide;
+            ShowTcs = null;
+            
+            // 父子关系
+            ParentID = -1;
             ChildrenIDs = new HashSet<int>();
         }
     }

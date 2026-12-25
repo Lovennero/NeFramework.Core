@@ -4,7 +4,11 @@ namespace Framework.Core.UI
 {
     public interface IUIProvider
     {
-        public ValueTask<IUIAsset> LoadAssetAsync(string assetPath);
-        public void UnLoadAsset(string assetPath);
+        // === 配置参数 ===
+        string Type { get; }
+
+        // === 控制函数 ===
+        ValueTask<IUIObject> UIAcquire(int id, string groupName, IUISource source);
+        void UIRecycle(IUIObject uiObject);
     }
 }

@@ -3,7 +3,6 @@
     public interface IFTimeHelper
     {
         public float GetRealRuntime();
-        
         public float GetLogicTime();
     }
 }

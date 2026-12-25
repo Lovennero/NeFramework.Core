@@ -11,8 +11,8 @@ namespace Framework.Core.Serialization
             builder.Register<SerModel>();
             
             // === 运行逻辑 ===
-            builder.Register<SerConfigLifecycleLogic>()
-                .AddBind<ISerConfigLifecycleLogic>();
+            builder.Register<SerConfigLifeLogic>()
+                .AddBind<ISerConfigLifeLogic>();
             
             builder.Register<SerLogic>()
                 .AddBind<ISerLogic>();

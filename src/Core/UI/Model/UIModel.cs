@@ -4,17 +4,20 @@ namespace Framework.Core.UI
 {
     internal class UIModel
     {
+        // === 索引数据 ===
+        public Dictionary<string, int> GroupKeyIndex { get; } = new();
+
         // === 映射数据 ===
-        public readonly Dictionary<int, UIRecord> Records = new();
-        public readonly Dictionary<string, UIGroupRecord> Groups = new();
-        public readonly Dictionary<string, UIPoolRecord> Pools = new();
-        
+        public RootRecord RootRecord { get; set; }
+        public Dictionary<int, GroupRecord> GroupRecords { get; } = new();
+        public Dictionary<int, UIRecord> UIRecords { get; } = new();
+
         // === 排序数据 ===
-        public readonly List<UIGroupRecord> GroupsSort = new();
-        public readonly Dictionary<string, List<UIRecord>> GroupsUIsSort = new();
-        public readonly List<UIPoolRecord> PoolsSort = new();
-        
+        public List<GroupRecord> GroupSort { get; } = new();
+        public Dictionary<int, List<UIRecord>> GroupsUISort { get; } = new();
+
         // === 逻辑数据 ===
-        public int SerialID = 0;
+        public int UIID { get; set; }
+        public int GroupID { get; set; }
     }
 }

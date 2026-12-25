@@ -8,39 +8,16 @@ namespace Framework.Core.Entity
         {
             // === 核心数据 ===
             handle.Register<EntityModel>();
-            
             handle.Register<EntityTickModel>();
             
-            // === 原子操作 ===
-            handle.Register<EntityRecycleOperator>();
-            
-            handle.Register<EntityPoolReleaseOperator>();
-            
-            // === 依赖逻辑 ===
-            handle.Register<EntityStartLogic>()
-                .AddBind<IEntityStartLogic>();
-                
-            handle.Register<EntityLifeLogic>()
-                .AddBind<IEntityLifeLogic>();
-            
-            handle.Register<EntityGroupLifecycleLogic>()
-                .AddBind<IEntityGroupLifecycleLogic>();
-            
-            handle.Register<EntityLogic>()
-                .AddBind<IEntityLogic>();
-            
-            handle.Register<EntityGroupLogic>()
-                .AddBind<IEntityGroupLogic>();
-            
-            // === 独立逻辑 ===
-            handle.Register<EntityQueryLogic>()
-                .AddBind<IEntityQueryLogic>();
-            
-            handle.Register<EntityTickLogic>()
-                .AddBind<IEntityTickLogic>();
-            
-            handle.Register<EntityTickSnapshotLogic>()
-                .AddBind<IEntityTickSnapshotLogic>();
+            // === 核心逻辑 ===
+            handle.Register<EntityControl>().AddBind<IEntityControl>();
+            handle.Register<EntityQuery>().AddBind<IEntityQuery>();
+            handle.Register<EntityRegistry>().AddBind<IEntityRegistry>();
+
+            handle.Register<GroupQuery>().AddBind<IGroupQuery>();
+            handle.Register<GroupRegistry>().AddBind<IGroupRegistry>();
+            handle.Register<WorldTickLogic>().AddBind<IWorldTickLogic>();
         }
     }
 }
